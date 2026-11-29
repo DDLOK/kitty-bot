@@ -1222,6 +1222,232 @@ async def raid(ctx, count: int, *, text: str):
             break
         await asyncio.sleep(0.4)
 
+# =============== SERVERMAKE (AI server builder) ===============
+
+SERVERMAKE_KEY = os.environ.get("SERVERMAKE_KEY") or os.environ.get("OPENROUTER_KEY", "")
+
+SERVERMAKE_SYSTEM = (
+    "You design Discord servers. Reply with VALID JSON ONLY, no prose, no markdown fences.\n"
+    "Schema:\n"
+    "{\n"
+    '  "server_name": "optional new name or null",\n'
+    '  "roles": [ { "name": "Admin", "color": "#ff5555", "hoist": true, "mentionable": false, "permissions": ["administrator"] } ],\n'
+    '  "categories": [\n'
+    '    { "name": "Welcome", "private": false, "allowed_roles": [],\n'
+    '      "channels": [ { "name": "rules", "type": "text", "topic": "Server rules" },\n'
+    '                    { "name": "general", "type": "voice" } ] }\n'
+    "  ]\n"
+    "}\n"
+    "Rules: channel names lowercase a-z 0-9 dashes only. type is one of text/voice/announcement/forum/stage. "
+    'permissions is a list using discord.py flag names like "manage_channels", "manage_messages", "send_messages", '
+    '"read_message_history", "connect", "speak", "administrator". Colors are hex strings. Max 15 roles, max 10 categories, '
+    "max 10 channels per category. Keep it tasteful and complete."
+)
+
+OR_MODELS = [
+    "google/gemini-2.0-flash-exp:free",
+    "meta-llama/llama-3.3-70b-instruct:free",
+    "mistralai/mistral-small-3.2-24b-instruct:free",
+    "qwen/qwen-2.5-72b-instruct:free",
+]
+
+def _extract_json(text: str) -> Optional[dict]:
+    """Pull a JSON object out of a blob that may have markdown fences or stray text."""
+    if not text:
+        return None
+    # Strip ```json ... ``` fences
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip(), flags=re.MULTILINE)
+    # Fall back: slice from first { to last }
+    try:
+        return json.loads(t)
+    except Exception:
+        pass
+    start = t.find("{")
+    end = t.rfind("}")
+    if start != -1 and end > start:
+        try:
+            return json.loads(t[start:end + 1])
+        except Exception:
+            return None
+    return None
+
+async def _call_openrouter(prompt: str) -> Optional[dict]:
+    if not SERVERMAKE_KEY:
+        return None
+    body = {
+        "messages": [
+            {"role": "system", "content": SERVERMAKE_SYSTEM},
+            {"role": "user", "content": prompt},
+        ],
+        "temperature": 0.6,
+        "response_format": {"type": "json_object"},
+    }
+    headers = {
+        "Authorization": f"Bearer {SERVERMAKE_KEY}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://github.com/DDLOK/kitty-bot",
+        "X-Title": "kitty-servermake",
+    }
+    for model in OR_MODELS:
+        try:
+            body["model"] = model
+            async with aiohttp.ClientSession() as s:
+                async with s.post("https://openrouter.ai/api/v1/chat/completions",
+                                  json=body, headers=headers, timeout=aiohttp.ClientTimeout(total=60)) as r:
+                    if not r.ok:
+                        continue
+                    j = await r.json()
+                    txt = j.get("choices", [{}])[0].get("message", {}).get("content", "")
+                    plan = _extract_json(txt)
+                    if plan and isinstance(plan, dict):
+                        return plan
+        except Exception as e:
+            print(f"OR {model} fail: {e}")
+    return None
+
+_VALID_PERMS = set(dict(discord.Permissions.none()).keys())  # all discord.py perm flag names
+
+def _parse_perms(names) -> discord.Permissions:
+    p = discord.Permissions.none()
+    if not isinstance(names, list):
+        return p
+    good = {n for n in names if isinstance(n, str) and n in _VALID_PERMS}
+    if good:
+        p.update(**{n: True for n in good})
+    return p
+
+def _parse_color(raw) -> discord.Color:
+    if not isinstance(raw, str):
+        return discord.Color.default()
+    try:
+        return discord.Color.from_str(raw if raw.startswith("#") else f"#{raw}")
+    except Exception:
+        return discord.Color.default()
+
+def _ch_type(raw) -> discord.ChannelType:
+    return {
+        "text": discord.ChannelType.text,
+        "voice": discord.ChannelType.voice,
+        "announcement": discord.ChannelType.news,
+        "news": discord.ChannelType.news,
+        "forum": discord.ChannelType.forum,
+        "stage": discord.ChannelType.stage_voice,
+    }.get((raw or "text").lower(), discord.ChannelType.text)
+
+def _clean_name(raw: str, maxlen: int = 95) -> str:
+    s = re.sub(r"[^a-zA-Z0-9\- ]", "", str(raw or "")).strip()
+    return (s[:maxlen] or "unnamed")
+
+@bot.hybrid_command(name="servermake", description="Build out this server from a prompt (AI-generated layout)")
+@commands.has_permissions(administrator=True)
+@commands.bot_has_permissions(manage_channels=True, manage_roles=True, manage_guild=True)
+@app_commands.describe(prompt="Describe the server you want")
+async def servermake(ctx, *, prompt: str):
+    if not ctx.guild:
+        return await ctx.send("servers only.")
+    if not SERVERMAKE_KEY:
+        return await ctx.send("`SERVERMAKE_KEY` (or `OPENROUTER_KEY`) not set in env.")
+
+    status = await ctx.send(embed=pink_embed("🏗️ servermake", f"planning: **{prompt[:200]}**..."))
+
+    plan = await _call_openrouter(prompt)
+    if not plan:
+        return await status.edit(embed=pink_embed("💀 servermake", "all free models failed or returned bad JSON. try again."))
+
+    guild = ctx.guild
+    created = {"roles": 0, "categories": 0, "channels": 0, "errors": 0}
+    role_map: dict[str, discord.Role] = {}
+
+    # Optional rename
+    new_name = plan.get("server_name")
+    if isinstance(new_name, str) and new_name.strip():
+        try:
+            await guild.edit(name=_clean_name(new_name, 100), reason="servermake")
+        except Exception as e:
+            print(f"rename fail: {e}")
+
+    await status.edit(embed=pink_embed("🏗️ servermake", "making roles..."))
+
+    # Roles
+    for r in (plan.get("roles") or [])[:15]:
+        if not isinstance(r, dict): continue
+        name = _clean_name(r.get("name"), 90)
+        if not name or discord.utils.get(guild.roles, name=name):
+            if existing := discord.utils.get(guild.roles, name=name):
+                role_map[name.lower()] = existing
+            continue
+        try:
+            role = await guild.create_role(
+                name=name,
+                color=_parse_color(r.get("color")),
+                hoist=bool(r.get("hoist", False)),
+                mentionable=bool(r.get("mentionable", False)),
+                permissions=_parse_perms(r.get("permissions", [])),
+                reason="servermake",
+            )
+            role_map[name.lower()] = role
+            created["roles"] += 1
+            await asyncio.sleep(0.25)
+        except Exception as e:
+            print(f"role create fail {name}: {e}")
+            created["errors"] += 1
+
+    await status.edit(embed=pink_embed("🏗️ servermake", f"roles: **{created['roles']}** · building categories..."))
+
+    # Categories + child channels
+    everyone = guild.default_role
+    for cat_spec in (plan.get("categories") or [])[:10]:
+        if not isinstance(cat_spec, dict): continue
+        cat_name = _clean_name(cat_spec.get("name"), 100)
+        if not cat_name: continue
+
+        # Private category overwrites
+        overwrites = {}
+        if cat_spec.get("private"):
+            overwrites[everyone] = discord.PermissionOverwrite(view_channel=False)
+            for allow_role in cat_spec.get("allowed_roles") or []:
+                role = role_map.get(str(allow_role).lower()) or discord.utils.get(guild.roles, name=str(allow_role))
+                if role:
+                    overwrites[role] = discord.PermissionOverwrite(view_channel=True)
+
+        try:
+            category = await guild.create_category(cat_name, overwrites=overwrites, reason="servermake")
+            created["categories"] += 1
+            await asyncio.sleep(0.25)
+        except Exception as e:
+            print(f"cat create fail: {e}")
+            created["errors"] += 1
+            continue
+
+        for ch_spec in (cat_spec.get("channels") or [])[:10]:
+            if not isinstance(ch_spec, dict): continue
+            ch_name = re.sub(r"[^a-z0-9\-]", "-", (ch_spec.get("name") or "").lower()).strip("-")[:90]
+            if not ch_name: continue
+            ch_type = _ch_type(ch_spec.get("type"))
+            topic = ch_spec.get("topic") or None
+            try:
+                if ch_type == discord.ChannelType.text:
+                    await guild.create_text_channel(ch_name, category=category, topic=topic, reason="servermake")
+                elif ch_type == discord.ChannelType.voice:
+                    await guild.create_voice_channel(ch_name, category=category, reason="servermake")
+                elif ch_type == discord.ChannelType.news:
+                    await guild.create_text_channel(ch_name, category=category, topic=topic,
+                                                    news=True, reason="servermake")
+                elif ch_type == discord.ChannelType.forum:
+                    await guild.create_forum(ch_name, category=category, topic=topic, reason="servermake")
+                elif ch_type == discord.ChannelType.stage_voice:
+                    await guild.create_stage_channel(ch_name, category=category, reason="servermake")
+                created["channels"] += 1
+                await asyncio.sleep(0.3)
+            except Exception as e:
+                print(f"channel create fail {ch_name}: {e}")
+                created["errors"] += 1
+
+    done = pink_embed("✅ servermake done",
+                     f"roles: **{created['roles']}** · categories: **{created['categories']}** · "
+                     f"channels: **{created['channels']}** · errors: **{created['errors']}**")
+    await status.edit(embed=done)
+
 # =============== UTILITY ===============
 
 @bot.command(name="uptime")
