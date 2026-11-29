@@ -71,6 +71,17 @@ class KittyBot(commands.Bot):
             print(f"Trying {len(nodes)} Lavalink node(s)...")
         except Exception as e:
             print(f"Lavalink connect failed: {e}")
+        # Make every slash command usable in guilds, DMs, group DMs, AND as a
+        # user-installed app (works in any chat the user opens, server or not).
+        try:
+            contexts = app_commands.AppCommandContext(guild=True, dm_channel=True, private_channel=True)
+            installs = app_commands.AppInstallationType(guild=True, user=True)
+            for cmd in self.tree.walk_commands():
+                cmd.allowed_contexts = contexts
+                cmd.allowed_installs = installs
+        except Exception as e:
+            print(f"context/install flag set failed: {e}")
+
         # Register slash commands
         if GUILD_ID:
             guild = discord.Object(id=GUILD_ID)
@@ -1190,6 +1201,26 @@ async def roleslist(ctx):
     text = " ".join(r.mention for r in sorted_roles)
     for chunk in [text[i:i+1900] for i in range(0, len(text), 1900)]:
         await ctx.send(chunk)
+
+# =============== RAID ===============
+
+@bot.hybrid_command(name="raid", description="Spam a message multiple times (max 20)")
+@app_commands.describe(text="What to send", count="How many times (1-20)")
+async def raid(ctx, count: int, *, text: str):
+    count = max(1, min(20, count))
+    if not text.strip():
+        return await ctx.send("give me words to spam.")
+    try:
+        await ctx.message.delete()
+    except Exception:
+        pass
+    # Fire them sequentially so Discord doesn't 429-flag the whole burst
+    for _ in range(count):
+        try:
+            await ctx.channel.send(text)
+        except Exception:
+            break
+        await asyncio.sleep(0.4)
 
 # =============== UTILITY ===============
 
