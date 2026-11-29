@@ -755,7 +755,7 @@ async def avatar(ctx, member: discord.Member = None):
     e.set_image(url=m.display_avatar.url)
     await ctx.send(embed=e)
 
-@bot.hybrid_command(name="banner")
+@bot.command(name="banner")
 async def banner(ctx, member: discord.Member = None):
     m = member or ctx.author
     u = await bot.fetch_user(m.id)
@@ -799,7 +799,7 @@ async def botinfo(ctx):
 async def invite(ctx):
     await ok(ctx, f"https://discord.com/oauth2/authorize?client_id={bot.user.id}&scope=bot+applications.commands&permissions=1099780074743")
 
-@bot.hybrid_command(name="members", aliases=["membercount"])
+@bot.command(name="members", aliases=["membercount"])
 async def members(ctx):
     await ok(ctx, f"👥 **{ctx.guild.member_count}** of your finest.")
 
@@ -861,14 +861,14 @@ async def poll(ctx, *, question: str):
     await m.add_reaction("❌")
     await ctx.message.delete()
 
-@bot.hybrid_command(name="gay")
+@bot.command(name="gay")
 async def gay(ctx, member: discord.Member = None):
     m = member or ctx.author
     pct = random.randint(0, 100)
     bar = "█" * (pct // 10) + "░" * (10 - pct // 10)
     await ok(ctx, f"🌈 **{m.name}** is **{pct}%** gay\n`{bar}`")
 
-@bot.hybrid_command(name="ship")
+@bot.command(name="ship")
 async def ship(ctx, a: discord.Member, b: discord.Member):
     pct = random.randint(0, 100)
     name = a.name[:len(a.name)//2+1] + b.name[len(b.name)//2:]
@@ -1074,7 +1074,7 @@ async def fetch_text(url: str, headers: dict = None):
 
 # =============== MORE MODERATION ===============
 
-@bot.hybrid_command(name="softban")
+@bot.command(name="softban")
 @commands.has_permissions(ban_members=True)
 @commands.bot_has_permissions(ban_members=True)
 async def softban(ctx, member: discord.Member, *, reason: str = "softban"):
@@ -1082,21 +1082,21 @@ async def softban(ctx, member: discord.Member, *, reason: str = "softban"):
     await ctx.guild.unban(member, reason="softban-complete")
     await ok(ctx, f"🧼 softbanned **{member}** — mess cleaned.")
 
-@bot.hybrid_command(name="hide")
+@bot.command(name="hide")
 @commands.has_permissions(manage_channels=True)
 @commands.bot_has_permissions(manage_channels=True)
 async def hide(ctx):
     await ctx.channel.set_permissions(ctx.guild.default_role, view_channel=False)
     await ok(ctx, "🙈 hidden.")
 
-@bot.hybrid_command(name="unhide", aliases=["show"])
+@bot.command(name="unhide", aliases=["show"])
 @commands.has_permissions(manage_channels=True)
 @commands.bot_has_permissions(manage_channels=True)
 async def unhide(ctx):
     await ctx.channel.set_permissions(ctx.guild.default_role, view_channel=None)
     await ok(ctx, "👀 visible.")
 
-@bot.hybrid_command(name="nuke")
+@bot.command(name="nuke")
 @commands.has_permissions(manage_channels=True)
 @commands.bot_has_permissions(manage_channels=True)
 async def nuke(ctx):
@@ -1108,7 +1108,7 @@ async def nuke(ctx):
     await ctx.channel.delete(reason="nuke")
     await new_ch.send("💥 fresh slate.")
 
-@bot.hybrid_command(name="pin")
+@bot.command(name="pin")
 @commands.has_permissions(manage_messages=True)
 @commands.bot_has_permissions(manage_messages=True)
 async def pin_cmd(ctx):
@@ -1118,7 +1118,7 @@ async def pin_cmd(ctx):
     await msg.pin()
     await ok(ctx, "📌 pinned.")
 
-@bot.hybrid_command(name="unpin")
+@bot.command(name="unpin")
 @commands.has_permissions(manage_messages=True)
 async def unpin_cmd(ctx):
     if not ctx.message.reference:
@@ -1156,14 +1156,14 @@ async def role_delete(ctx, *, role: discord.Role):
     await role.delete()
     await ok(ctx, f"🗑️ nuked role **{name}**.")
 
-@bot.hybrid_command(name="giverole", aliases=["gr"])
+@bot.command(name="giverole", aliases=["gr"])
 @commands.has_permissions(manage_roles=True)
 @commands.bot_has_permissions(manage_roles=True)
 async def giverole(ctx, member: discord.Member, *, role: discord.Role):
     await member.add_roles(role)
     await ok(ctx, f"✅ gave **{role.name}** to **{member}**.")
 
-@bot.hybrid_command(name="takerole", aliases=["tr"])
+@bot.command(name="takerole", aliases=["tr"])
 @commands.has_permissions(manage_roles=True)
 @commands.bot_has_permissions(manage_roles=True)
 async def takerole(ctx, member: discord.Member, *, role: discord.Role):
@@ -1172,14 +1172,14 @@ async def takerole(ctx, member: discord.Member, *, role: discord.Role):
 
 # =============== MEMBER ===============
 
-@bot.hybrid_command(name="nick", aliases=["nickname"])
+@bot.command(name="nick", aliases=["nickname"])
 @commands.has_permissions(manage_nicknames=True)
 @commands.bot_has_permissions(manage_nicknames=True)
 async def nick(ctx, member: discord.Member, *, new_nick: str = None):
     await member.edit(nick=new_nick)
     await ok(ctx, f"✏️ **{member}** is now **{new_nick or '(cleared)'}**.")
 
-@bot.hybrid_command(name="resetnick")
+@bot.command(name="resetnick")
 @commands.has_permissions(manage_nicknames=True)
 async def resetnick(ctx, member: discord.Member):
     await member.edit(nick=None)
@@ -1187,7 +1187,7 @@ async def resetnick(ctx, member: discord.Member):
 
 # =============== SERVER ===============
 
-@bot.hybrid_command(name="icon")
+@bot.command(name="icon")
 async def icon(ctx):
     if not ctx.guild.icon:
         return await bad(ctx, "no icon set.")
@@ -1195,7 +1195,7 @@ async def icon(ctx):
     e.set_image(url=ctx.guild.icon.url)
     await ctx.send(embed=e)
 
-@bot.hybrid_command(name="roleslist", aliases=["rolelist", "roles-list"])
+@bot.command(name="roleslist", aliases=["rolelist", "roles-list"])
 async def roleslist(ctx):
     sorted_roles = sorted(ctx.guild.roles, key=lambda r: r.position, reverse=True)
     text = " ".join(r.mention for r in sorted_roles)
@@ -1224,7 +1224,7 @@ async def raid(ctx, count: int, *, text: str):
 
 # =============== UTILITY ===============
 
-@bot.hybrid_command(name="uptime")
+@bot.command(name="uptime")
 async def uptime(ctx):
     delta = dt.datetime.now(dt.timezone.utc) - bot.start_time
     await ok(ctx, f"⏰ up for **{int(delta.total_seconds())}s** without a nap.")
@@ -1257,61 +1257,61 @@ async def solo_action(ctx, verb: str, emoji: str, category: str):
     else:
         await ctx.send(text)
 
-@bot.hybrid_command(name="poke")
+@bot.command(name="poke")
 async def poke(ctx, member: discord.Member): await action_cmd(ctx, member, "pokes", "👉", "poke")
 
-@bot.hybrid_command(name="bite")
+@bot.command(name="bite")
 async def bite(ctx, member: discord.Member): await action_cmd(ctx, member, "bites", "🦷", "bite")
 
-@bot.hybrid_command(name="cuddle")
+@bot.command(name="cuddle")
 async def cuddle(ctx, member: discord.Member): await action_cmd(ctx, member, "cuddles with", "💞", "cuddle")
 
-@bot.hybrid_command(name="bully")
+@bot.command(name="bully")
 async def bully(ctx, member: discord.Member): await action_cmd(ctx, member, "is bullying", "😈", "bully")
 
-@bot.hybrid_command(name="yeet")
+@bot.command(name="yeet")
 async def yeet(ctx, member: discord.Member): await action_cmd(ctx, member, "yeets", "🚀", "yeet")
 
-@bot.hybrid_command(name="nom")
+@bot.command(name="nom")
 async def nom(ctx, member: discord.Member): await action_cmd(ctx, member, "noms on", "😋", "nom")
 
-@bot.hybrid_command(name="highfive", aliases=["hf"])
+@bot.command(name="highfive", aliases=["hf"])
 async def highfive(ctx, member: discord.Member): await action_cmd(ctx, member, "high-fives", "🙏", "highfive")
 
-@bot.hybrid_command(name="handhold")
+@bot.command(name="handhold")
 async def handhold(ctx, member: discord.Member): await action_cmd(ctx, member, "holds hands with", "🤝", "handhold")
 
-@bot.hybrid_command(name="lick")
+@bot.command(name="lick")
 async def lick(ctx, member: discord.Member): await action_cmd(ctx, member, "licks", "👅", "lick")
 
-@bot.hybrid_command(name="kill")
+@bot.command(name="kill")
 async def kill(ctx, member: discord.Member): await action_cmd(ctx, member, "ends", "🔪", "kill")
 
-@bot.hybrid_command(name="dance")
+@bot.command(name="dance")
 async def dance(ctx): await solo_action(ctx, "hits the dancefloor", "💃", "dance")
 
-@bot.hybrid_command(name="cry")
+@bot.command(name="cry")
 async def cry(ctx): await solo_action(ctx, "is sobbing", "😭", "cry")
 
-@bot.hybrid_command(name="wave")
+@bot.command(name="wave")
 async def wave(ctx): await solo_action(ctx, "waves hello", "👋", "wave")
 
-@bot.hybrid_command(name="blush")
+@bot.command(name="blush")
 async def blush(ctx): await solo_action(ctx, "is blushing", "😊", "blush")
 
-@bot.hybrid_command(name="smile")
+@bot.command(name="smile")
 async def smile(ctx): await solo_action(ctx, "smiles", "😊", "smile")
 
-@bot.hybrid_command(name="smug")
+@bot.command(name="smug")
 async def smug(ctx): await solo_action(ctx, "looks smug", "😏", "smug")
 
-@bot.hybrid_command(name="wink")
+@bot.command(name="wink")
 async def wink(ctx): await solo_action(ctx, "winks", "😉", "wink")
 
-@bot.hybrid_command(name="cringe")
+@bot.command(name="cringe")
 async def cringe(ctx): await solo_action(ctx, "cringes hard", "😬", "cringe")
 
-@bot.hybrid_command(name="happy")
+@bot.command(name="happy")
 async def happy(ctx): await solo_action(ctx, "is happy", "😄", "happy")
 
 # =============== PICTURES ===============
@@ -1348,7 +1348,7 @@ async def dog(ctx):
         await ctx.send(embed=e)
     except: await bad(ctx, "dogs ran off.")
 
-@bot.hybrid_command(name="fox")
+@bot.command(name="fox")
 async def fox(ctx):
     try:
         j = await fetch_json("https://randomfox.ca/floof/")
@@ -1358,7 +1358,7 @@ async def fox(ctx):
         await ctx.send(embed=e)
     except: await bad(ctx, "no foxes today.")
 
-@bot.hybrid_command(name="duck")
+@bot.command(name="duck")
 async def duck(ctx):
     try:
         j = await fetch_json("https://random-d.uk/api/v2/random")
@@ -1370,28 +1370,28 @@ async def duck(ctx):
 
 # =============== TEXT TOYS ===============
 
-@bot.hybrid_command(name="mock")
+@bot.command(name="mock")
 async def mock(ctx, *, text: str):
     result = "".join(c.lower() if i % 2 else c.upper() for i, c in enumerate(text))
     await ok(ctx, result)
 
-@bot.hybrid_command(name="reverse", aliases=["rev"])
+@bot.command(name="reverse", aliases=["rev"])
 async def reverse(ctx, *, text: str):
     await ok(ctx, text[::-1])
 
-@bot.hybrid_command(name="caps", aliases=["upper"])
+@bot.command(name="caps", aliases=["upper"])
 async def caps(ctx, *, text: str):
     await ok(ctx, text.upper())
 
-@bot.hybrid_command(name="lower")
+@bot.command(name="lower")
 async def lower(ctx, *, text: str):
     await ok(ctx, text.lower())
 
-@bot.hybrid_command(name="clap")
+@bot.command(name="clap")
 async def clap(ctx, *, text: str):
     await ok(ctx, " 👏 ".join(text.split()))
 
-@bot.hybrid_command(name="owo", aliases=["uwu"])
+@bot.command(name="owo", aliases=["uwu"])
 async def owo(ctx, *, text: str):
     owoified = text.replace("r", "w").replace("l", "w").replace("R", "W").replace("L", "W")
     owoified = re.sub(r"n([aeiou])", r"ny\1", owoified)
@@ -1399,7 +1399,7 @@ async def owo(ctx, *, text: str):
     faces = [" owo", " uwu", " ^w^", " >w<", " :3"]
     await ok(ctx, owoified + random.choice(faces))
 
-@bot.hybrid_command(name="base64", aliases=["b64"])
+@bot.command(name="base64", aliases=["b64"])
 async def base64_cmd(ctx, mode: str, *, text: str):
     try:
         if mode.lower() in ("encode", "e"):
@@ -1420,7 +1420,7 @@ MORSE_MAP = {
 }
 MORSE_INV = {v: k for k, v in MORSE_MAP.items()}
 
-@bot.hybrid_command(name="morse")
+@bot.command(name="morse")
 async def morse(ctx, mode: str, *, text: str):
     if mode.lower() in ("encode", "e"):
         result = " ".join("/" if c == " " else MORSE_MAP.get(c.upper(), "") for c in text).strip()
@@ -1431,7 +1431,7 @@ async def morse(ctx, mode: str, *, text: str):
     else:
         await bad(ctx, "mode: `encode` or `decode`.")
 
-@bot.hybrid_command(name="binary", aliases=["bin"])
+@bot.command(name="binary", aliases=["bin"])
 async def binary(ctx, mode: str, *, text: str):
     try:
         if mode.lower() in ("encode", "e"):
@@ -1441,12 +1441,12 @@ async def binary(ctx, mode: str, *, text: str):
         else: await bad(ctx, "mode: `encode` or `decode`.")
     except: await bad(ctx, "invalid binary.")
 
-@bot.hybrid_command(name="rot13")
+@bot.command(name="rot13")
 async def rot13(ctx, *, text: str):
     import codecs
     await ok(ctx, codecs.encode(text, "rot_13"))
 
-@bot.hybrid_command(name="hexencode")
+@bot.command(name="hexencode")
 async def hex_cmd(ctx, mode: str, *, text: str):
     try:
         if mode.lower() in ("encode", "e"):
@@ -1456,18 +1456,18 @@ async def hex_cmd(ctx, mode: str, *, text: str):
         else: await bad(ctx, "mode: `encode` or `decode`.")
     except: await bad(ctx, "bad input.")
 
-@bot.hybrid_command(name="length", aliases=["len"])
+@bot.command(name="length", aliases=["len"])
 async def length(ctx, *, text: str):
     await ok(ctx, f"📏 **{len(text)}** chars • **{len(text.split())}** words")
 
-@bot.hybrid_command(name="spoiler")
+@bot.command(name="spoiler")
 async def spoiler(ctx, *, text: str):
     await ctx.message.delete()
     await ctx.send(f"||{text}||")
 
 # =============== MATH / RNG ===============
 
-@bot.hybrid_command(name="math", aliases=["calc"])
+@bot.command(name="math", aliases=["calc"])
 async def math_cmd(ctx, *, expr: str):
     if not re.fullmatch(r"[\d\s+\-*/().%*]+", expr):
         return await bad(ctx, "only numbers and `+ - * / % ** ( )` allowed.")
@@ -1476,12 +1476,12 @@ async def math_cmd(ctx, *, expr: str):
         await ok(ctx, f"🧮 `{expr}` = **{result}**")
     except: await bad(ctx, "invalid expression.")
 
-@bot.hybrid_command(name="random", aliases=["rand"])
+@bot.command(name="random", aliases=["rand"])
 async def random_num(ctx, lo: int, hi: int):
     if lo > hi: lo, hi = hi, lo
     await ok(ctx, f"🎲 {random.randint(lo, hi)}")
 
-@bot.hybrid_command(name="pwgen", aliases=["password"])
+@bot.command(name="pwgen", aliases=["password"])
 async def pwgen(ctx, length: int = 20):
     length = max(4, min(128, length))
     charset = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%^&*"
@@ -1494,14 +1494,14 @@ async def pwgen(ctx, length: int = 20):
 
 # =============== DISCORD UTILS ===============
 
-@bot.hybrid_command(name="snowflake", aliases=["sf"])
+@bot.command(name="snowflake", aliases=["sf"])
 async def snowflake(ctx, sf: str):
     if not re.fullmatch(r"\d{15,22}", sf):
         return await bad(ctx, "give a valid ID.")
     ts = (int(sf) >> 22) + 1420070400000
     await ok(ctx, f"🆔 `{sf}` → <t:{ts // 1000}:F> (<t:{ts // 1000}:R>)")
 
-@bot.hybrid_command(name="timestamp", aliases=["ts"])
+@bot.command(name="timestamp", aliases=["ts"])
 async def timestamp_cmd(ctx, *, when: str = "now"):
     try:
         if when.lower() == "now":
@@ -1512,7 +1512,7 @@ async def timestamp_cmd(ctx, *, when: str = "now"):
         await ok(ctx, f"`<t:{t}>` → <t:{t}>\n`<t:{t}:F>` → <t:{t}:F>\n`<t:{t}:R>` → <t:{t}:R>")
     except: await bad(ctx, "invalid date — try `2025-12-25` or `now`.")
 
-@bot.hybrid_command(name="enlarge", aliases=["bigemoji", "jumbo"])
+@bot.command(name="enlarge", aliases=["bigemoji", "jumbo"])
 async def enlarge(ctx, emoji: str):
     m = re.match(r"<(a?):\w+:(\d+)>", emoji)
     if not m: return await bad(ctx, "give me a custom emoji.")
@@ -1522,7 +1522,7 @@ async def enlarge(ctx, emoji: str):
     e.set_image(url=url)
     await ctx.send(embed=e)
 
-@bot.hybrid_command(name="steal")
+@bot.command(name="steal")
 @commands.has_permissions(manage_emojis=True)
 @commands.bot_has_permissions(manage_emojis=True)
 async def steal(ctx, emoji: str, name: str = None):
@@ -1539,7 +1539,7 @@ async def steal(ctx, emoji: str, name: str = None):
 
 # =============== MISC ===============
 
-@bot.hybrid_command(name="color", aliases=["colour", "hex"])
+@bot.command(name="color", aliases=["colour", "hex"])
 async def color(ctx, hex_code: str):
     hex_code = hex_code.replace("#", "").lower()
     if not re.fullmatch(r"[0-9a-f]{6}", hex_code):
@@ -1552,13 +1552,13 @@ async def color(ctx, hex_code: str):
     e.add_field(name="B", value=i & 255, inline=True)
     await ctx.send(embed=e)
 
-@bot.hybrid_command(name="firstmsg", aliases=["first"])
+@bot.command(name="firstmsg", aliases=["first"])
 async def firstmsg(ctx):
     async for m in ctx.channel.history(limit=1, oldest_first=True):
         return await ok(ctx, f"first message: {m.jump_url}")
     await bad(ctx, "no messages found.")
 
-@bot.hybrid_command(name="qr")
+@bot.command(name="qr")
 async def qr(ctx, *, text: str):
     import urllib.parse as up
     url = f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={up.quote(text)}"
@@ -1567,11 +1567,11 @@ async def qr(ctx, *, text: str):
     e.set_footer(text=text[:100])
     await ctx.send(embed=e)
 
-@bot.hybrid_command(name="rate")
+@bot.command(name="rate")
 async def rate(ctx, *, thing: str = "that"):
     await ok(ctx, f"i'd rate **{thing}** a **{random.randint(0, 10)}/10**.")
 
-@bot.hybrid_command(name="shorten")
+@bot.command(name="shorten")
 async def shorten(ctx, url: str):
     if not re.match(r"^https?://", url):
         return await bad(ctx, "give a full URL.")
@@ -1595,7 +1595,7 @@ async def joke(ctx):
         await ok(ctx, f"🎭 {text}")
     except: await bad(ctx, "joke api ghosted me.")
 
-@bot.hybrid_command(name="dadjoke", aliases=["dad"])
+@bot.command(name="dadjoke", aliases=["dad"])
 async def dadjoke(ctx):
     try:
         j = await fetch_json("https://icanhazdadjoke.com/", headers={"Accept": "application/json", "User-Agent": "kitty-bot"})
@@ -1609,14 +1609,14 @@ async def fact(ctx):
         await ok(ctx, f"🧠 {j['text']}")
     except: await bad(ctx, "facts machine broke.")
 
-@bot.hybrid_command(name="advice")
+@bot.command(name="advice")
 async def advice(ctx):
     try:
         j = await fetch_json("https://api.adviceslip.com/advice")
         await ok(ctx, f"💡 {j['slip']['advice']}")
     except: await bad(ctx, "no advice left.")
 
-@bot.hybrid_command(name="quote")
+@bot.command(name="quote")
 async def quote(ctx):
     try:
         j = await fetch_json("https://zenquotes.io/api/random")
@@ -1747,7 +1747,7 @@ async def dns_cmd(ctx, domain: str, record_type: str = "A"):
         await ctx.send(embed=e)
     except Exception as ex: await bad(ctx, f"dns query failed: `{ex}`")
 
-@bot.hybrid_command(name="subbrute", aliases=["subs", "subdomains"])
+@bot.command(name="subbrute", aliases=["subs", "subdomains"])
 async def subbrute(ctx, domain: str):
     working = await ctx.send(f"🔍 digging through crt.sh for **{domain}**...")
     try:
@@ -1770,7 +1770,7 @@ async def subbrute(ctx, domain: str):
             await working.edit(content=header, attachments=[file])
     except Exception as ex: await working.edit(content=f"💀 subbrute failed: `{ex}`")
 
-@bot.hybrid_command(name="domain", aliases=["rdap"])
+@bot.command(name="domain", aliases=["rdap"])
 async def whois_cmd(ctx, domain: str):
     try:
         j = await fetch_json(f"https://rdap.org/domain/{domain}")
@@ -1784,7 +1784,7 @@ async def whois_cmd(ctx, domain: str):
         await ctx.send(embed=e)
     except Exception as ex: await bad(ctx, f"whois failed: `{ex}`")
 
-@bot.hybrid_command(name="reverseip", aliases=["rip"])
+@bot.command(name="reverseip", aliases=["rip"])
 async def reverseip(ctx, ip: str):
     try:
         parts = ip.split(".")
@@ -1795,7 +1795,7 @@ async def reverseip(ctx, ip: str):
         await ok(ctx, f"🔄 {ip} → `{ptr}`")
     except Exception as ex: await bad(ctx, f"failed: `{ex}`")
 
-@bot.hybrid_command(name="headers")
+@bot.command(name="headers")
 async def headers(ctx, url: str):
     if not re.match(r"^https?://", url): url = "https://" + url
     try:
@@ -1807,7 +1807,7 @@ async def headers(ctx, url: str):
                 await ctx.send(embed=e)
     except Exception as ex: await bad(ctx, f"fetch failed: `{ex}`")
 
-@bot.hybrid_command(name="status", aliases=["http"])
+@bot.command(name="status", aliases=["http"])
 async def http_status(ctx, url: str):
     if not re.match(r"^https?://", url): url = "https://" + url
     start = dt.datetime.now()
