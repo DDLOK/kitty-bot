@@ -1224,7 +1224,9 @@ async def raid(ctx, count: int, *, text: str):
 
 # =============== SERVERMAKE (AI server builder) ===============
 
-SERVERMAKE_KEY = os.environ.get("SERVERMAKE_KEY") or os.environ.get("OPENROUTER_KEY", "")
+def _servermake_key() -> str:
+    # Read on every call so env updates don't need a container restart cycle
+    return os.environ.get("SERVERMAKE_KEY") or os.environ.get("OPENROUTER_KEY") or ""
 
 SERVERMAKE_SYSTEM = (
     "You design Discord servers. Reply with VALID JSON ONLY, no prose, no markdown fences.\n"
@@ -1272,7 +1274,8 @@ def _extract_json(text: str) -> Optional[dict]:
     return None
 
 async def _call_openrouter(prompt: str) -> Optional[dict]:
-    if not SERVERMAKE_KEY:
+    key = _servermake_key()
+    if not key:
         return None
     body = {
         "messages": [
@@ -1283,7 +1286,7 @@ async def _call_openrouter(prompt: str) -> Optional[dict]:
         "response_format": {"type": "json_object"},
     }
     headers = {
-        "Authorization": f"Bearer {SERVERMAKE_KEY}",
+        "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
         "HTTP-Referer": "https://github.com/DDLOK/kitty-bot",
         "X-Title": "kitty-servermake",
@@ -1345,8 +1348,12 @@ def _clean_name(raw: str, maxlen: int = 95) -> str:
 async def servermake(ctx, *, prompt: str):
     if not ctx.guild:
         return await ctx.send("servers only.")
-    if not SERVERMAKE_KEY:
-        return await ctx.send("`SERVERMAKE_KEY` (or `OPENROUTER_KEY`) not set in env.")
+    if not _servermake_key():
+        return await ctx.send(
+            "`SERVERMAKE_KEY` (or `OPENROUTER_KEY`) is empty at runtime.\n"
+            "On bot-hosting: **Variables** tab → add exactly `SERVERMAKE_KEY` with the sk-or-v1-... value → "
+            "**Save** → **Stop** → **Start** (not just restart). Console on boot should load the fresh env."
+        )
 
     status = await ctx.send(embed=pink_embed("🏗️ servermake", f"planning: **{prompt[:200]}**..."))
 
