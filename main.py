@@ -1246,12 +1246,58 @@ SERVERMAKE_SYSTEM = (
     "max 10 channels per category. Keep it tasteful and complete."
 )
 
-OR_MODELS = [
-    "google/gemini-2.0-flash-exp:free",
-    "meta-llama/llama-3.3-70b-instruct:free",
-    "mistralai/mistral-small-3.2-24b-instruct:free",
-    "qwen/qwen-2.5-72b-instruct:free",
-]
+_OR_FREE_CACHE: list[str] = []
+
+async def _openrouter_free_models(key: str) -> list[str]:
+    global _OR_FREE_CACHE
+    if _OR_FREE_CACHE:
+        return _OR_FREE_CACHE
+    try:
+        async with aiohttp.ClientSession() as s:
+            async with s.get(
+                "https://openrouter.ai/api/v1/models",
+                headers={"Authorization": f"Bearer {key}"},
+                timeout=aiohttp.ClientTimeout(total=15),
+            ) as r:
+                if not r.ok:
+                    return []
+                j = await r.json()
+        free: list[str] = []
+        for m in j.get("data", []):
+            mid = m.get("id", "")
+            p = m.get("pricing") or {}
+            try:
+                prompt_cost = float(p.get("prompt", "0") or 0)
+                completion_cost = float(p.get("completion", "0") or 0)
+            except Exception:
+                continue
+            if prompt_cost == 0 and completion_cost == 0 and mid:
+                free.append(mid)
+        # Prefer bigger/smarter free models first (seen as most reliable for JSON)
+        priority = (
+            "deepseek/deepseek-chat-v3",
+            "google/gemini-2",
+            "meta-llama/llama-3.3",
+            "meta-llama/llama-3.1",
+            "qwen/qwen-2.5-72b",
+            "qwen/qwen3",
+            "mistralai/mistral-small",
+            "x-ai/grok-4-fast",
+            "nvidia/nemotron",
+            "google/gemma-3",
+        )
+        def rank(mid: str) -> int:
+            for i, pfx in enumerate(priority):
+                if mid.startswith(pfx):
+                    return i
+            return len(priority)
+        free.sort(key=rank)
+        _OR_FREE_CACHE = free[:12]
+        print(f"[servermake] loaded {len(_OR_FREE_CACHE)} free models: {_OR_FREE_CACHE[:3]}...")
+        return _OR_FREE_CACHE
+    except Exception as e:
+        print(f"[servermake] model list fetch fail: {e}")
+        return []
 
 def _extract_json(text: str) -> Optional[dict]:
     """Pull a JSON object out of a blob that may have markdown fences or stray text."""
@@ -1277,35 +1323,51 @@ async def _call_openrouter(prompt: str) -> Optional[dict]:
     key = _servermake_key()
     if not key:
         return None
-    body = {
-        "messages": [
-            {"role": "system", "content": SERVERMAKE_SYSTEM},
-            {"role": "user", "content": prompt},
-        ],
-        "temperature": 0.6,
-        "response_format": {"type": "json_object"},
-    }
+    models = await _openrouter_free_models(key)
+    if not models:
+        print("[servermake] no free models discovered")
+        return None
     headers = {
         "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
         "HTTP-Referer": "https://github.com/DDLOK/kitty-bot",
         "X-Title": "kitty-servermake",
     }
-    for model in OR_MODELS:
+    # Hard-constrain the prompt so weaker free models still spit JSON
+    user_msg = (
+        f"{prompt}\n\n"
+        "Return ONLY the JSON object. No commentary, no markdown fences, no preamble, no suffix."
+    )
+    for model in models:
+        body = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": SERVERMAKE_SYSTEM},
+                {"role": "user", "content": user_msg},
+            ],
+            "temperature": 0.6,
+        }
         try:
-            body["model"] = model
             async with aiohttp.ClientSession() as s:
-                async with s.post("https://openrouter.ai/api/v1/chat/completions",
-                                  json=body, headers=headers, timeout=aiohttp.ClientTimeout(total=60)) as r:
-                    if not r.ok:
+                async with s.post(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    json=body, headers=headers,
+                    timeout=aiohttp.ClientTimeout(total=90),
+                ) as r:
+                    status = r.status
+                    j = await r.json(content_type=None)
+                    if status != 200:
+                        err = (j.get("error") or {}).get("message") or str(j)[:120]
+                        print(f"[servermake] {model} -> HTTP {status}: {err}")
                         continue
-                    j = await r.json()
-                    txt = j.get("choices", [{}])[0].get("message", {}).get("content", "")
+                    txt = (j.get("choices", [{}])[0].get("message", {}) or {}).get("content", "")
                     plan = _extract_json(txt)
-                    if plan and isinstance(plan, dict):
+                    if plan and isinstance(plan, dict) and (plan.get("categories") or plan.get("roles")):
+                        print(f"[servermake] {model} OK")
                         return plan
+                    print(f"[servermake] {model} returned unparseable output ({len(txt)} chars)")
         except Exception as e:
-            print(f"OR {model} fail: {e}")
+            print(f"[servermake] {model} exception: {e}")
     return None
 
 _VALID_PERMS = set(dict(discord.Permissions.none()).keys())  # all discord.py perm flag names
