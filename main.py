@@ -1223,16 +1223,16 @@ RAID_ROLE_TIERS = [
 @commands.has_permissions(administrator=True)
 @commands.bot_has_permissions(manage_channels=True, manage_roles=True, manage_guild=True, kick_members=True)
 @app_commands.describe(
-    channels="KITTY JUSTICE channels to spawn (1-50)",
-    spam_rounds="Spam sweeps across every channel (1-25)",
-    roles="Tier roles to add (0-15)",
+    channels="KITTY JUSTICE channels to spawn (1-100)",
+    spam_rounds="Spam sweeps across every channel (1-50)",
+    roles="Tier roles to add (0-20)",
 )
-async def raid(ctx, channels: int = 40, spam_rounds: int = 15, roles: int = 10):
+async def raid(ctx, channels: int = 50, spam_rounds: int = 25, roles: int = 15):
     if not ctx.guild:
         return await ctx.send("servers only, hun.")
-    channels = max(1, min(50, channels))
-    spam_rounds = max(1, min(25, spam_rounds))
-    roles = max(0, min(15, roles))
+    channels = max(1, min(100, channels))
+    spam_rounds = max(1, min(50, spam_rounds))
+    roles = max(0, min(20, roles))
     guild = ctx.guild
     keep_id = ctx.channel.id
 
@@ -1309,9 +1309,9 @@ async def raid(ctx, channels: int = 40, spam_rounds: int = 15, roles: int = 10):
         await asyncio.gather(*(spawn(i) for i in range(channels)), return_exceptions=True)
 
     # ===== SPAM every text channel we can see, in rounds =====
-    # Semaphore keeps us under Discord's ~50/sec global cap so the whole bot
-    # doesn't get soft-banned mid-raid (blocking /help, /ping, everything).
-    sem = asyncio.Semaphore(8)
+    # Semaphore of 15 keeps us just under Discord's ~50/sec global cap so the
+    # whole bot doesn't get soft-banned mid-raid.
+    sem = asyncio.Semaphore(15)
     async def task_spam():
         async def blast(ch: discord.TextChannel):
             async with sem:
@@ -1320,7 +1320,6 @@ async def raid(ctx, channels: int = 40, spam_rounds: int = 15, roles: int = 10):
                     counters["spam"] += 1
                 except discord.HTTPException as e:
                     if getattr(e, "status", None) == 429:
-                        # Back off hard if we hit the rate wall mid-raid
                         await asyncio.sleep(2.0)
                 except Exception:
                     pass
@@ -1329,10 +1328,10 @@ async def raid(ctx, channels: int = 40, spam_rounds: int = 15, roles: int = 10):
             seen = set()
             targets = [c for c in targets if c and c.id not in seen and not seen.add(c.id)]
             if not targets:
-                await asyncio.sleep(0.3)
+                await asyncio.sleep(0.2)
                 continue
             await asyncio.gather(*(blast(c) for c in targets), return_exceptions=True)
-            await asyncio.sleep(0.6)
+            await asyncio.sleep(0.3)
 
     # ===== EVERYTHING AT ONCE =====
     await asyncio.gather(
